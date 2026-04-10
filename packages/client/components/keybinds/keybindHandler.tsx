@@ -15,6 +15,9 @@ import {
 } from "./keybindActions";
 import { DEFAULT_MAC_SEQUENCES, DEFAULT_SEQUENCES } from "./keybindSequences";
 
+import { onMount } from "solid-js";
+import { extensionBridge } from "@revolt/keybinds/extensionBridge";
+
 type KeybindContext = {
   createKeybind: (keybind: KeybindAction, callback: () => void) => void;
 };
@@ -117,9 +120,16 @@ export function KeybindContext(props: { children: JSXElement }) {
    * Handle key down event by adding it to active keys
    */
   function onKeyDown(event: KeyboardEvent) {
-    target = event.target as HTMLElement;
-    activeKeys.add(event.key);
+  target = event.target as HTMLElement;
+  activeKeys.add(event.key);
+
+  // Prevent default browser behavior for matched keybinds
+  const matched = firing();
+  if (matched) {
+    event.preventDefault();
+    event.stopPropagation();
   }
+}
 
   /**
    * Handle key up event by removing it from active keys
@@ -129,13 +139,13 @@ export function KeybindContext(props: { children: JSXElement }) {
     activeKeys.delete(event.key);
   }
 
-  document.body.addEventListener("keydown", onKeyDown);
-  document.body.addEventListener("keyup", onKeyUp);
+  document.addEventListener("keydown", onKeyDown, true);
+document.addEventListener("keyup", onKeyUp, true);
 
-  onCleanup(() => {
-    document.body.removeEventListener("keydown", onKeyDown);
-    document.body.removeEventListener("keyup", onKeyUp);
-  });
+onCleanup(() => {
+  document.removeEventListener("keydown", onKeyDown, true);
+  document.removeEventListener("keyup", onKeyUp, true);
+});
 
   return (
     <keybindContext.Provider

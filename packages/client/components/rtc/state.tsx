@@ -5,6 +5,7 @@ import {
   batch,
   createContext,
   createSignal,
+  onMount,
   useContext,
 } from "solid-js";
 import {
@@ -25,6 +26,11 @@ import { VoiceCallCardContext } from "@revolt/ui/components/features/voice/callC
 
 import { InRoom } from "./components/InRoom";
 import { RoomAudioManager } from "./components/RoomAudioManager";
+
+import { createKeybind, KeybindAction } from "@revolt/keybinds";
+
+import { onCleanup } from "solid-js";
+import { extensionBridge } from "@revolt/keybinds/extensionBridge";
 
 type State =
   | "READY"
@@ -297,15 +303,65 @@ const voiceContext = createContext<Voice>(null as unknown as Voice);
 /**
  * Mount global voice context and room audio manager
  */
+
+function VoiceKeybinds() {
+  const voice = useVoice();
+
+  // Локальные хоткеи (существующий код)
+  
+
+  // ========== ГЛОБАЛЬНЫЕ ХОТКЕИ ОТ РАСШИРЕНИЯ ==========
+  onMount(() => {
+    const unsubscribe = extensionBridge.onGlobalHotkey((command) => {
+  console.log("[Global Hotkey] 🌍", command);
+
+  const inCall = !!voice.room();
+  console.log("[Global Hotkey] inCall:", inCall);
+  console.log("[Global Hotkey] listenPermission:", voice.listenPermission);
+  console.log("[Global Hotkey] speakingPermission:", voice.speakingPermission);
+  console.log("[Global Hotkey] deafen(before):", voice.deafen());
+  console.log("[Global Hotkey] mic(before):", voice.microphone());
+
+  if (!voice.room()) {
+    console.log("[Global Hotkey] ⚠️ Not in a call, ignoring");
+    return;
+  }
+
+   switch (command) {
+      case "voice-toggle-mute":
+        voice.toggleMute();
+        break;
+      case "voice-toggle-deafen":
+        voice.toggleDeafen();
+        break;
+      case "voice-toggle-camera":
+        voice.toggleCamera();
+        break;
+      case "voice-toggle-screenshare":
+        voice.toggleScreenshare();
+        break;
+      
+  }
+
+  console.log("[Global Hotkey] deafen(after):", voice.deafen());
+  console.log("[Global Hotkey] mic(after):", voice.microphone());
+});
+
+    onCleanup(unsubscribe);
+  });
+
+  return null;
+}
 export function VoiceContext(props: { children: JSX.Element }) {
   const state = useState();
   const modals = useModals();
   const voice = new Voice(state.voice, modals);
 
-  return (
+   return (
     <voiceContext.Provider value={voice}>
       <RoomContext.Provider value={voice.room}>
         <VoiceCallCardContext>{props.children}</VoiceCallCardContext>
+        <VoiceKeybinds />
         <InRoom>
           <RoomAudioManager />
         </InRoom>
